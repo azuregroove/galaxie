@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="description" content="Interaktivní 3D mapa Mléčné dráhy: exoplanety, černé díry a další objekty s polohou vůči Slunci." />
+    <meta name="theme-color" content="#05070d" />
+    <title>Mapa Mléčné dráhy</title>
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <script type="module" crossorigin src="./assets/index-DaiAh7rP.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-D6BgqRa6.css">
+  <link rel="manifest" href="./manifest.webmanifest"></head>
+  <body>
+    <button class="skip" id="skip">Přejít na hledání a seznam objektů</button>
+    <div id="stage" role="img" aria-label="Trojrozměrná mapa Mléčné dráhy. Všechny objekty najdeš i v seznamu a hledání." aria-describedby="keysHelp"></div>
+    <div id="labels" aria-hidden="true"></div>
+    <div id="announce" class="sr-only" role="status" aria-live="polite"></div>
+    <div id="status" role="status">Načítám data…</div>
+    <div id="toast" role="status" hidden></div>
+    <div class="hud" id="update" role="status" hidden>
+      <span>Je k dispozici nová verze mapy, načte se po skončení letu nebo výletu.</span>
+      <button class="btn small" data-act="reload">Načíst</button>
+      <button class="btn small" data-act="later">Později</button>
+    </div>
+    <div class="hud" id="glLost" role="alert" hidden data-keep-active>
+      <span>Grafika přestala kreslit (málo paměti nebo návrat z pozadí).</span>
+      <button class="btn small" data-act="reload">Obnovit stránku</button>
+      <button class="btn small" data-act="close">Zavřít</button>
+    </div>
+    <div class="hud" id="touchHint" hidden>
+      <p><b>1 prst</b> otáčení · <b>2 prsty</b> zoom a posun<br><b>klep</b> na objekt = přelet · <b>dvojklep</b> = přiblížit<br>kartu zavřeš tahem dolů</p>
+      <button class="btn">Rozumím</button>
+    </div>
+
+    <!-- ikony nabídky (vlastní kresba, 24 × 24, barva podle textu); používají je všechna tři měřítka přes <use> -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" data-keep-active>
+      <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5.5 5.500M8 10.500a2.5 2.5 0 0 1 2.5-2.5" /></symbol>
+      <symbol id="i-view" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M15.5 8.500l-2 5-5 2 2-5zM12 1.500v3M12 19.500v3M1.5 12h3M19.5 12h3" /></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 4.8-9 4.8-9-4.800zM3.5 12.200L12 16.700l8.5-4.500M3.5 16.200L12 20.700l8.5-4.5" /></symbol>
+      <symbol id="i-explore" viewBox="0 0 24 24"><path d="M12 2.500c3.2 2.4 4.3 6 4 10l2.6 2.8-1 3.7-3-1.500H9.400l-3 1.5-1-3.700L8 12.500c-.3-4 .8-7.6 4-10zM12 20v2" /><circle cx="12" cy="9" r="1.7" /></symbol>
+      <symbol id="i-time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" /><path d="M12 8.800V12l2.2 1.500M3 15.500C1.5 9 6 2.6 13 2.600M21 8.500c1.5 6.5-3 12.9-10 12.9" /></symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" /><path d="M12 2.800v3M12 18.200v3M2.8 12h3M18.2 12h3M5.5 5.500l2.1 2.100M16.4 16.400l2.1 2.100M18.5 5.500l-2.1 2.100M7.6 16.400l-2.1 2.1" /></symbol>
+      <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></symbol>
+      <symbol id="i-full-exit" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" /></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5.500M12 7.600v.1" /></symbol>
+      <symbol id="i-vesmir" viewBox="0 0 24 24"><circle cx="6" cy="7" r="1.6" /><circle cx="17" cy="5" r="1.3" /><circle cx="12" cy="13" r="2.2" /><circle cx="19" cy="16" r="1.6" /><circle cx="6" cy="19" r="1.3" /><path d="M7.2 8.300l3.2 3.200M16.2 6.200l-2.9 5M14 14l3.5 1.400M7 18l3.4-3.4" /></symbol>
+      <symbol id="i-galaxie" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.8" /><path d="M12 7.500c4-1.5 8 .5 8.8 4.500M12 16.500c-4 1.5-8-.5-8.8-4.500M16.2 11c.6 4-2.2 7.6-6.2 8.700M7.8 13c-.6-4 2.2-7.6 6.2-8.7" /></symbol>
+      <symbol id="i-soustava" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.6" /><ellipse cx="12" cy="12" rx="10" ry="3.7" transform="rotate(-22 12 12)" /></symbol>
+      <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9" /></symbol>
+      <symbol id="i-tour" viewBox="0 0 24 24"><path d="M5 20c0-6 14-4 14-10" /><circle cx="5" cy="20" r="1.8" /><circle cx="19" cy="7" r="3" /></symbol>
+      <symbol id="i-ship" viewBox="0 0 24 24"><path d="M3 13c6-6 12-6 18 0-6 2.5-12 2.5-18 0zM12 8.500V5M7 17.500l-2 2M17 17.500l2 2" /></symbol>
+      <symbol id="i-compare" viewBox="0 0 24 24"><circle cx="7" cy="13" r="4" /><circle cx="17.5" cy="13" r="2.5" /><path d="M3 20h18" /></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V11M9.5 20V6M15 20v-7M20.5 20V3" /></symbol>
+      <symbol id="i-catalog" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8.5 8.500h7M8.5 12h7M8.5 15.500h4" /></symbol>
+      <symbol id="i-table" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M10 10v9" /></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" /></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5v14M15.5 5v14" /></symbol>
+      <symbol id="i-slower" viewBox="0 0 24 24"><path d="M19 6l-6 6 6 6M11 6l-6 6 6 6" /></symbol>
+      <symbol id="i-faster" viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M13 6l6 6-6 6" /></symbol>
+    </svg>
+
+    <!-- tři hlavní měřítka (src/ui/scales.ts); data-keep-active = ovladatelné i nad Soustavou a Vesmírem -->
+    <nav class="hud" id="scales" aria-label="Měřítko" data-keep-active>
+      <button data-scale="vesmir" aria-pressed="false" title="Vesmír jako celek (klávesa 1)"><svg class="ic" aria-hidden="true"><use href="#i-vesmir" /></svg><span>Vesmír</span></button>
+      <button data-scale="galaxie" aria-pressed="true" title="Mléčná dráha (klávesa 2)"><svg class="ic" aria-hidden="true"><use href="#i-galaxie" /></svg><span>Mléčná dráha</span></button>
+      <button data-scale="soustava" aria-pressed="false" title="Sluneční soustava (klávesa 3)"><svg class="ic" aria-hidden="true"><use href="#i-soustava" /></svg><span class="lg">Sluneční soustava</span><span class="sm">Soustava</span></button>
+    </nav>
+    <button class="hud round" id="fullBtn" hidden aria-label="Celá obrazovka" title="Celá obrazovka" data-keep-active><svg class="ic" aria-hidden="true"><use href="#i-full" /></svg></button>
+    <button class="hud round" id="prefsBtn" aria-expanded="false" aria-controls="prefs" aria-label="Nastavení" title="Nastavení: jazyk, vzhled, sdílení, zdroje" data-keep-active><svg class="ic" aria-hidden="true"><use href="#i-gear" /></svg></button>
+    <!-- nastavení společné pro všechna měřítka (Ráďa 3. 11.: „přepínač jazyků a výběr vzhledu by měl být globální“) -->
+    <section class="hud pop" id="prefs" hidden aria-label="Nastavení" data-keep-active>
+      <div class="popHead"><h2 tabindex="-1">Nastavení</h2><button class="popClose" aria-label="Zavřít">×</button></div>
+      <div class="popBody">
+        <h3 class="popSub">Mapa</h3>
+        <div class="btns">
+          <button class="btn" id="share">Sdílet pohled</button>
+          <button class="btn" id="about">Zdroje a licence</button>
+        </div>
+        <div id="prefsUni" hidden></div>
+        <h3 class="popSub">Jazyk <span class="dim">· Language</span></h3>
+        <div class="btns" id="langPick">
+          <button class="btn" data-lang="cs" data-no-i18n>Čeština</button>
+          <button class="btn" data-lang="en" data-no-i18n>English</button>
+        </div>
+        <div id="themePick">
+          <h3 class="popSub">Vzhled <span class="dim">· vesmírné</span></h3>
+          <div class="btns">
+            <button class="btn" data-tema="nebula" title="Barevné plyny a hvězdy">Mlhovina</button>
+            <button class="btn" data-tema="hologram" title="Tyrkysová projekce s řádky, zkosené rohy">Hologram</button>
+            <button class="btn" data-tema="zare" title="Zelené a fialové závěsy světla">Polární záře</button>
+            <button class="btn" data-tema="kov" title="Kartáčovaný plát s nýty">Kov</button>
+            <button class="btn" data-tema="hyper" title="Hvězdy natažené rychlostí">Hyperprostor</button>
+            <button class="btn" data-tema="dest" title="Padající znaky">Déšť kódu</button>
+            <button class="btn" data-tema="terminal" title="Zelená obrazovka starého počítače">Terminál</button>
+          </div>
+          <h3 class="popSub">Vzhled <span class="dim">· klidné</span></h3>
+          <div class="btns">
+            <button class="btn" data-tema="puvodni" title="Exo 2 + IBM Plex, modré panely">Původní</button>
+            <button class="btn" data-tema="sklo" title="Outfit + Inter, mléčné sklo, kapsle s přechodem">Sklo</button>
+            <button class="btn" data-tema="observator" title="Space Grotesk, matné panely se zlatou linkou">Observatoř</button>
+            <button class="btn" data-tema="mustek" title="Rajdhani, tyrkysový neon, seříznuté rohy">Můstek</button>
+            <button class="btn" data-tema="atlas" title="Fraunces + Lexend, slonovina na tmavé modři jako staré hvězdné atlasy">Atlas</button>
+            <button class="btn" data-tema="led" title="Lexend, ledové mléčné sklo se světlými hranami">Led</button>
+            <button class="btn" data-tema="mlhovina" title="Manrope, teplé růžovo-oranžové přechody, oblé tvary">Růžová mlhovina</button>
+            <button class="btn" data-tema="kosmos" title="Jost, tmavě modrá s hvězdičkami a modrou září">Kosmos</button>
+          </div>
+        </div>
+        <h3 class="popSub">Ovládání</h3>
+        <p class="popNote help" id="keysHelp">Tah = otáčení · kolečko = zoom · pravé tl. = posun · WASD/QE = let · klik = přelet · dvojklik = přiblížit<span class="keys"> · / = hledat · šipky = seznam · Esc = zavřít</span></p>
+        <p class="popNote">1 prst otáčení · 2 prsty zoom a posun · klep na objekt = přelet · dvojklep = přiblížit</p>
+      </div>
+    </section>
+    <button class="btn" id="scaleEdge" hidden data-keep-active></button>
+    <div id="scaleFade" aria-hidden="true" data-keep-active><span></span></div>
+
+    <!-- ⓘ o měřítku vpravo pod nastavením, stejné místo jako karta tělesa a galaxie; info doplní src/ui/hud.ts -->
+    <header class="hud scaleHead collapsed" id="galHead">
+      <button class="scaleInfo" id="galInfoBtn" aria-expanded="false" aria-label="O tomto měřítku" title="O tomto měřítku"><svg class="ic" aria-hidden="true"><use href="#i-info" /></svg></button>
+      <div class="kind">Mléčná dráha</div>
+      <h1>Mapa naší Galaxie</h1>
+      <p class="dim" id="galInfo"></p>
+      <p class="dim" id="galSrc"></p>
+    </header>
+
+    <section class="hud" id="card" hidden aria-labelledby="cardTitle"></section>
+
+    <!-- hlavní nabídka (Paluba, Ráďa 23. 12.): stejných pět položek ve všech měřítkách, na telefonu dole, na počítači vlevo;
+         otevřený je vždy jen jeden panel (src/ui/dock.ts) -->
+    <nav class="hud dock" id="bar" aria-label="Hlavní nabídka">
+      <button data-menu="listPanel" aria-expanded="false" aria-controls="listPanel"><svg class="ic" aria-hidden="true"><use href="#i-find" /></svg><span>Najít</span></button>
+      <button data-menu="popView" aria-expanded="false" aria-controls="popView"><svg class="ic" aria-hidden="true"><use href="#i-view" /></svg><span>Pohled</span></button>
+      <button data-menu="popLayers" aria-expanded="false" aria-controls="popLayers"><svg class="ic" aria-hidden="true"><use href="#i-layers" /></svg><span>Vrstvy</span></button>
+      <button data-menu="popExplore" aria-expanded="false" aria-controls="popExplore"><svg class="ic" aria-hidden="true"><use href="#i-explore" /></svg><span>Objevuj</span></button>
+      <button data-menu="popTime" aria-expanded="false" aria-controls="popTime"><svg class="ic" aria-hidden="true"><use href="#i-time" /></svg><span>Čas</span></button>
+    </nav>
+    <div id="scale"><div id="scaleTxt">–</div><div id="scaleLine"></div><div id="readout"></div></div>
+
+    <section class="hud pop find" id="listPanel" hidden aria-label="Najít">
+      <div class="popHead"><h2 tabindex="-1">Najít</h2><button class="popClose" aria-label="Zavřít">×</button></div>
+      <div class="listHead">
+        <input id="search" type="search" placeholder="Hledat hvězdu, planetu, černou díru…" autocomplete="off" aria-label="Hledat" />
+        <div class="listMeta">
+          <div class="count" id="listCount"></div>
+          <button class="btn small" id="filtersToggle" aria-expanded="false" aria-controls="filters">Filtry</button>
+        </div>
+      </div>
+      <div id="filters" hidden></div>
+      <div id="list" role="group" aria-label="Objekty"></div>
+    </section>
+
+    <section class="hud pop" id="popView" hidden aria-label="Pohled">
+      <div class="popHead"><h2 tabindex="-1">Pohled</h2><button class="popClose" aria-label="Zavřít">×</button></div>
+      <div class="popBody">
+        <h3 class="popSub">Celá Galaxie</h3>
+        <div class="btns">
+          <button class="btn" data-view="top" title="Celá Galaxie shora, od severního galaktického pólu">Shora</button>
+          <button class="btn" data-view="edge" title="Celá Galaxie z boku – disk, výduť a halo">Z boku</button>
+          <button class="btn" data-view="gc" title="Střed Galaxie s příčkou a výdutí, Sgr A* uprostřed (26 000 ly od Slunce)">Centrum</button>
+          <button class="btn" data-view="sun" title="Kde leží Slunce: pohled z 14 000 ly na naše rameno a okolní ramena">Slunce v Galaxii</button>
+        </div>
+        <h3 class="popSub">Blízko nás</h3>
+        <div class="btns">
+          <button class="btn" data-view="near" title="Okolí Slunce do pár set ly: jasné hvězdy, blízké hvězdokupy, Místní bublina">Okolí Slunce</button>
+          <button class="btn" data-view="close" title="Nejbližší hvězdy do ~30 ly: α Centauri, Barnardova hvězda, Sirius">Nejbližší hvězdy</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="hud pop" id="popLayers" hidden aria-label="Vrstvy">
+      <div class="popHead"><h2 tabindex="-1">Vrstvy</h2><button class="popClose" aria-label="Zavřít">×</button></div>
+      <div class="jump" data-jump></div>
+      <div class="popBody">
+        <section class="grp" id="grp-hvezdy" data-grp="Hvězdy">
+          <h3 class="popSub"><i class="dot" style="background:var(--st-a)"></i>Hvězdy</h3>
+          <div class="legend" data-leg="hvezdy trpaslici cefeidy"></div>
+          <div class="btns">
+            <button class="btn" id="gaia100" aria-pressed="false" title="Hvězdy do 100 pc (326 světelných let) z Gaia DR4, doplněné z Gaia Catalogue of Nearby Stars; klik na hvězdu otevře kartu">Gaia do 100 pc</button>
+            <button class="btn" id="gaia500" aria-pressed="false" title="Miliony hvězd 100–500 pc z Gaia DR4 (paralaxa s chybou pod 10 %), načítané po dlaždicích podle kamery; zapne i Gaia 100 pc">Gaia do 500 pc</button>
+            <button class="btn" id="gaiaAll" aria-pressed="false" hidden title="Celá Gaia: všechny hvězdy s použitelnou vzdáleností až do středu Galaxie; jen na tomto PC, místo Gaia 500 pc">Celá Gaia</button>
+            <button class="btn" id="gaiaErr" hidden title="Celá Gaia: skrýt hvězdy s nejistou vzdáleností (u nepřesné paralaxy se hvězdy hromadí v umělých vrstvách)">Nejistota vzdálenosti: do 50 %</button>
+            <button class="btn" id="constellations" aria-pressed="false" title="88 souhvězdí: obrazce ve 3D mezi skutečnými polohami hvězd (Stellarium, Hipparcos), hranice IAU a jména na obloze kolem Slunce">Souhvězdí</button>
+            <button class="btn" id="encounters" aria-pressed="false" title="Hvězdy, které proletí (nebo prolétly) blízko Slunce: 61 do 1 pc z Gaia DR3 (Bailer-Jones 2022) a dalších ~3 400 do 10 pc z Gaia DR2 (Bailer-Jones et al. 2018)">Průlety kolem Slunce</button>
+          </div>
+        </section>
+        <section class="grp" id="grp-planety" data-grp="Planety a sondy">
+          <h3 class="popSub"><i class="dot" style="background:var(--exo)"></i>Planety a sondy</h3>
+          <div class="legend" data-leg="exoplanety"></div>
+          <div class="btns">
+            <button class="btn" id="probes" aria-pressed="true" title="Pioneer 10 a 11, Voyager 1 a 2, New Horizons: směr letu na 20 000 let dopředu (vidět po přiblížení ke Slunci); dráhy v pohledu Sluneční soustava">Sondy</button>
+          </div>
+        </section>
+        <section class="grp" id="grp-kupy" data-grp="Hvězdokupy a proudy">
+          <h3 class="popSub"><i class="dot" style="background:var(--gcl)"></i>Hvězdokupy a proudy</h3>
+          <div class="legend" data-leg="hvezdokupy"></div>
+          <div class="btns">
+            <button class="btn" id="streams" aria-pressed="false" title="141 hvězdných proudů v halu z knihovny galstreams (Mateu 2023); zlatavé z kulových hvězdokup, čárkované bez změřené vzdálenosti">Proudy v halu</button>
+          </div>
+        </section>
+        <section class="grp" id="grp-plyn" data-grp="Plyn a prach">
+          <h3 class="popSub"><i class="dot" style="background:var(--hii)"></i>Plyn a prach</h3>
+          <div class="legend" data-leg="mlhoviny mracna masery"></div>
+          <div class="btns">
+            <button class="btn" id="nebGlow" aria-pressed="true" title="Barevná kulisa: oblasti H II (růžová Hα), pozůstatky supernov (tyrkysová) a molekulová mračna (hnědý prach) v místě a skutečné velikosti z katalogů; barvy ilustrační">Barvy mlhovin</button>
+            <button class="btn" id="dust" aria-pressed="false" title="3D mapa mezihvězdného prachu – klikáním: Vergely et al. 2022 6 × 6 kpc, 3 × 3 kpc, pak nejpodrobnější Edenhofer et al. 2024 do 1,25 kpc od Slunce a nakonec táž mapa obarvená podle nejistoty">Prach</button>
+          </div>
+        </section>
+        <section class="grp" id="grp-mrtve" data-grp="Mrtvé hvězdy">
+          <h3 class="popSub"><i class="dot" style="background:var(--rtg)"></i>Mrtvé hvězdy</h3>
+          <div class="legend" data-leg="cerne-diry neutronove-hvezdy"></div>
+          <div class="btns">
+            <button class="btn" id="bhGaiaLabels" aria-pressed="false" title="Popisky 389 kandidátů na černé díry z Gaia DR3 (Müller-Horn et al. 2026) – jmenují se „Gaia DR3 …“ a bez přepínače by byly všude; vybraný kandidát má popisek vždy">Popisky kandidátů Gaia</button>
+          </div>
+        </section>
+        <section class="grp" id="grp-stavba" data-grp="Stavba Galaxie">
+          <h3 class="popSub"><i class="dot" style="background:var(--ocl)"></i>Stavba Galaxie</h3>
+          <div class="btns">
+            <button class="btn" id="gaiaArms" aria-pressed="false" title="Ramena podle dat Gaia: nadhustota mladých hvězd do 6 kpc od Slunce">Ramena podle Gaia</button>
+            <button class="btn" id="local" aria-pressed="false" title="Radcliffeova vlna (Konietzka et al. 2024), obálka Místní bubliny (O'Neill et al. 2024) a sporný Gouldův pás (Dzib et al. 2018)">Okolí Slunce</button>
+            <button class="btn" id="center" aria-pressed="false" title="Příčka a boule (Wegg et al. 2013, 2015), jaderný disk (Launhardt et al. 2002), Fermiho a eROSITA bubliny">Střed a bubliny</button>
+            <label class="armGain" title="Jas spirálních ramen (schematických)">Ramena <input id="armGain" type="range" min="0" max="7.5" step="0.1" aria-label="Jas ramen Galaxie" /><span id="armGainVal"></span></label>
+          </div>
+        </section>
+        <section class="grp" id="grp-pomucky" data-grp="Pomůcky">
+          <h3 class="popSub"><i class="dot" style="background:var(--dim)"></i>Pomůcky</h3>
+          <div class="btns">
+            <button class="btn" data-tog="labels" aria-pressed="true">Popisky</button>
+            <button class="btn" data-tog="ecl" aria-pressed="true">Ekliptika</button>
+            <button class="btn" data-tog="rings" aria-pressed="true">Kruhy</button>
+            <button class="btn" data-tog="grid" aria-pressed="true">Mřížka</button>
+            <button class="btn" data-tog="dims" aria-pressed="true">Rozměry</button>
+          </div>
+        </section>
+        <section class="grp" id="grp-trek" data-grp="Star Trek">
+          <h3 class="popSub"><i class="dot" style="background:var(--warn)"></i>Star Trek <span class="dim">· fikce</span></h3>
+          <div class="legend" data-leg="startrek"></div>
+          <div class="btns">
+            <button class="btn" id="startrek" aria-pressed="false" title="Fanouškovská vrstva – fikce: území mocností ze Star Treku podle Memory Alpha a Memory Beta">Území mocností</button>
+          </div>
+        </section>
+        <div class="legend" id="legend"></div>
+      </div>
+    </section>
+
+    <section class="hud pop" id="popExplore" hidden aria-label="Objevuj">
+      <div class="popHead"><h2 tabindex="-1">Objevuj</h2><button class="popClose" aria-label="Zavřít">×</button></div>
+      <div class="popBody">
+        <button class="tile" data-menu="pop3d" aria-controls="pop3d"><svg class="ic" aria-hidden="true"><use href="#i-cube" /></svg><span><b>3D objekty</b><small>Mlhoviny, střed Galaxie a mračna, která obletíš</small></span></button>
+        <button class="tile" id="tours"><svg class="ic" aria-hidden="true"><use href="#i-tour" /></svg><span><b>Výlety</b><small>Prohlídky s komentářem</small></span></button>
+        <button class="tile" id="timeline"><svg class="ic" aria-hidden="true"><use href="#i-chart" /></svg><span><b>Objevy v čase</b><small>Jak přibývaly exoplanety</small></span></button>
+        <button class="tile" id="compare"><svg class="ic" aria-hidden="true"><use href="#i-compare" /></svg><span><b>Porovnat</b><small>Až 4 objekty vedle sebe, přidávají se v kartě</small></span></button>
+        <button class="tile" id="voyage" title="Let lodí ze Star Treku nebo Červeného trpaslíka po skutečné mapě: naplánuj zastávky, vyber loď a rychlost (fikce)"><svg class="ic" aria-hidden="true"><use href="#i-ship" /></svg><span><b>Let hvězdnou lodí</b><small>Star Trek a Červený trpaslík, fikce</small></span></button>
+        <button class="tile" id="trekCat" title="Katalog všech hvězd, soustav a planet Star Treku z Memory Alpha a Memory Beta (fikce)"><svg class="ic" aria-hidden="true"><use href="#i-catalog" /></svg><span><b>Katalog Star Treku</b><small>Hvězdy a planety ze seriálů, fikce</small></span></button>
+      </div>
+    </section>
+
+    <section class="hud pop" id="pop3d" hidden aria-label="3D objekty">
+      <div class="popHead"><button class="popBack" aria-label="Zpět na Objevuj" title="Zpět na Objevuj">‹</button><h2 tabindex="-1">3D objekty</h2><button class="popClose" aria-label="Zavřít">×</button></div>
+      <div class="jump" data-jump></div>
+      <div class="popBody"></div>
+    </section>
+
+    <section class="hud pop" id="popTime" hidden aria-label="Čas">
+      <div class="popHead"><h2 tabindex="-1">Čas</h2><button class="popClose" aria-label="Zavřít">×</button></div>
+      <div class="popBody">
+      <p class="popNote">±2 mld. let: hvězdy (Gaia 100 pc, jasné hvězdy, souhvězdí) obíhají centrum Galaxie v epicyklickém přiblížení (Θ0 = 236 km/s, Reid et al. 2019), Slunce stojí uprostřed; od ~20 mil. let se pohled otáčí se Sluncem. Průlety jen ±5 mil. let. Ramena, mlhoviny a hvězdokupy zůstávají dnešní – jejich vývoj model neumí.</p>
+      <div class="armGain timeCtl"><button class="btn small" id="timePlay" aria-pressed="false" aria-label="Pustit čas">▶</button><input id="timeT" type="range" min="-1" max="1" step="0.001" value="0" aria-label="Čas v milionech let" /><span id="timeVal">dnes</span><button class="btn small" id="timeNow" data-keep>Dnes</button></div>
+      </div>
+    </section>
+
+  </body>
+</html>
